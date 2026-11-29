@@ -98,21 +98,20 @@ async function videoToWebp(media, maxBytes = MAX_ANIMATED_WEBP_BYTES) {
 }
 
 /**
- * Format sticker author watermark: Name (+WhatsApp Number)
+ * Format sticker author watermark: Name (tanpa nomor HP)
  */
 function formatStickerAuthor(user, msgData) {
     const jid = (user?.jid?.endsWith('@s.whatsapp.net') ? user.jid : '') ||
                 (msgData?.senderJid?.endsWith('@s.whatsapp.net') ? msgData.senderJid : '') ||
                 user?.jid || msgData?.senderJid || '';
     const rawNumber = jid.split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
-    const userNumber = rawNumber ? `+${rawNumber}` : '';
 
     let userName = (user?.name || msgData?.pushName || '').trim();
     if (!userName || (rawNumber && userName.replace(/[^0-9]/g, '') === rawNumber)) {
         userName = 'User';
     }
 
-    return userNumber ? `${userName} (${userNumber})` : userName;
+    return userName;
 }
 
 /**
@@ -122,11 +121,11 @@ async function writeExif(media, metadata) {
     const img = new webpmux.Image();
     await img.load(media);
     
-    let packname = metadata?.packName || 'Ryzumi Bot';
+    let packname = metadata?.packName || 'Ryzumi x Kino';
     let author = metadata?.packPublish || (metadata?.user || metadata?.msgData ? formatStickerAuthor(metadata.user, metadata.msgData) : 'User');
 
     const json = {
-        'sticker-pack-id': 'Ryzumi-WABot-V2',
+        'sticker-pack-id': 'Ryzumi x Kino',
         'sticker-pack-name': packname,
         'sticker-pack-publisher': author,
         'emojis': ['😊']

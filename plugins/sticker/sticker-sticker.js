@@ -35,7 +35,7 @@ export default {
             let webpBuffer = isVideoLike ? await videoToWebp(buffer) : await imageToWebp(buffer);
 
             const exifData = {
-                packName: config.BOT_NAME || 'Ryzumi Bot',
+                packName: config.BOT_NAME || 'Ryzumi x Kino',
                 packPublish: formatStickerAuthor(user, msgData)
             };
 

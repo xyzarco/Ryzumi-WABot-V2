@@ -66,6 +66,35 @@ AI_AUTO_MODELS: (process.env.AI_AUTO_MODELS || '')
   RYZUMI_MSG_ADMIN: process.env.RYZUMI_MSG_ADMIN,
   RYZUMI_MSG_QUOTED: process.env.RYZUMI_MSG_QUOTED,
   RYZUMI_MSG_PREMIUM: process.env.RYZUMI_MSG_PREMIUM,
+// OpenAI Config (Text)
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_API_MODEL: process.env.OPENAI_API_MODEL || 'gpt-4o-mini',
+  OPENAI_API_BASE_URL: process.env.OPENAI_API_BASE_URL || 'https://api.openai.com/v1',
+
+  // OpenAI Vision Config (Optional - falls back to Text Config if empty)
+  OPENAI_VISION_API_KEY: process.env.OPENAI_VISION_API_KEY || '',
+  OPENAI_VISION_API_MODEL: process.env.OPENAI_VISION_API_MODEL || '',
+  OPENAI_VISION_API_BASE_URL: process.env.OPENAI_VISION_API_BASE_URL || '',
+
+  KINO_AUTO_VISION: process.env.KINO_AUTO_VISION === 'true',
+
+  // Multiplatform Config
+  ENABLE_WHATSAPP: process.env.ENABLE_WHATSAPP === 'true' || process.env.ENABLE_WHATSAPP === undefined,
+  ENABLE_DISCORD: process.env.ENABLE_DISCORD === 'true',
+  DISCORD_TOKEN: process.env.DISCORD_TOKEN,
+  DISCORD_OWNER_ID: process.env.DISCORD_OWNER_ID,
+
+  // NST Store Mockup Config
+  NST_STORE_NAME: process.env.NST_STORE_NAME || 'nst_ore7',
+  NST_IG: process.env.NST_IG || 'nst_ore7',
+  NST_WA: process.env.NST_WA || '6281275417695',
+  NST_TIKTOK: process.env.NST_TIKTOK || '@nst_ore7',
+
+
+  // yt-dlp Config
+  YTDLP_PATH: process.env.YTDLP_PATH || '/media/devmon/archive/ytdlp/yt-dlp',
+  YTDLP_COOKIES: process.env.YTDLP_COOKIES || '/media/devmon/archive/ytdlp/youtube.txt',
+  YTDLP_USE_COOKIES: process.env.YTDLP_USE_COOKIES !== 'false',
 };
 
 export default config;

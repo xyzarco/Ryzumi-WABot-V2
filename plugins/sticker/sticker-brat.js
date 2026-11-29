@@ -39,7 +39,7 @@ export default {
             }
 
             const exifData = {
-                packName: config.BOT_NAME || 'Ryzumi Bot',
+                packName: config.BOT_NAME || 'Ryzumi x Kino',
                 packPublish: formatStickerAuthor(user, msgData)
             };
             const finalSticker = await writeExif(stickerBuffer, exifData);

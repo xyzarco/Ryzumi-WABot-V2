@@ -66,7 +66,7 @@ export default {
             if (response.headers['content-type']?.includes('image')) {
                 const stickerBuffer = await imageToWebp(Buffer.from(response.data));
                 const exifData = {
-                    packName: config.BOT_NAME || 'Ryzumi Bot',
+                    packName: config.BOT_NAME || 'Ryzumi x Kino',
                     packPublish: formatStickerAuthor(user, msgData)
                 };
                 const finalSticker = await writeExif(stickerBuffer, exifData);

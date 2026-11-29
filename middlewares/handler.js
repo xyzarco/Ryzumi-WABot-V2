@@ -18,6 +18,13 @@ export default async function botHandler(sock, m, msgData) {
 
             const { user, group, setting } = await processAuth(sock, msgData);
 
+            // KINO TRIGGER: merespons pesan yang mengandung kata "kino" (tanpa perlu .autogpt on)
+            const mentionsKino = /\bkino\b/i.test(msgData.messageContent || '');
+            if (mentionsKino) {
+                await handleAutoAi(sock, m, msgData, user, group, setting, plugins);
+                return;
+            }
+
             if (!setting.is_public && !user.isOwner) return;
             if (setting.is_gconly && !msgData.isGroup && !user.isOwner) return;
 

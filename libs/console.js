@@ -1,3 +1,4 @@
+export const messageLogs = [];
 import moment from 'moment-timezone';
 
 export const logMessage = (sock, msgData) => {
