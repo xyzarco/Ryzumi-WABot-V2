@@ -68,6 +68,17 @@ export const extractMessageData = (m, sock) => {
 
     const quotedContent = isQuoted ? getMessageContent(quotedMsg, quotedType) : '';
 
+    // Deteksi reply ke pesan bot: cocokkan quoted participant dengan nomor & LID bot.
+    // LID resolution bisa gagal, jadi bandingkan juga raw participant sebelum resolve.
+    const quotedSenderRaw = contextInfo.participant || '';
+    const quotedSenderResolved = resolveLidToJid(quotedSenderRaw, sock);
+    const rawBotNumber = rawBotId.split(':')[0].split('@')[0];
+    const rawBotLid = (sock?.user?.lid || '').split(':')[0].split('@')[0];
+    const botIdentifiers = [rawBotNumber, rawBotLid].filter(Boolean);
+    const isQuotedBot = isQuoted && !fromMe && botIdentifiers.some(b =>
+        b && (quotedSenderRaw.includes(b) || quotedSenderResolved.split('@')[0] === b)
+    );
+
     const isMedia = /imageMessage|videoMessage|audioMessage|stickerMessage|documentMessage/.test(messageType);
     const mime = msg[messageType]?.mimetype || '';
 
@@ -90,6 +101,8 @@ export const extractMessageData = (m, sock) => {
         commandName,
         args,
         isQuoted,
+        isQuotedBot,
+        quotedSenderJid: quotedSenderResolved,
         quotedMsg,
         quotedType,
         quotedContent,
@@ -184,6 +197,18 @@ export const extractMessageData = (m, sock) => {
         },
 
         reply: async (text) => sock.sendMessage(remoteJid, { text }, { quoted: m }),
+        simulateTyping: async () => {
+            try {
+                await sock.sendPresenceUpdate('composing', remoteJid);
+            } catch (err) {
+                console.error('Failed to send WA typing status:', err.message);
+            }
+        },
+        stopTyping: async () => {
+            try {
+                await sock.sendPresenceUpdate('paused', remoteJid);
+            } catch (err) {}
+        },
         //reply: async (text) => {
         //    await sock.sendPresenceUpdate('composing', remoteJid);
         //    const delay = Math.floor(Math.random() * 1500) + 1000;

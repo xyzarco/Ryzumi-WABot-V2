@@ -3,6 +3,7 @@ import { plugins, loadPlugins, watchPlugins } from '../libs/hot-reload.js';
 import { processAuth } from './auth.js';
 import { validatePlugin } from './validator.js';
 import { handleAutoAi } from '../libs/autoAiHandler.js';
+import { processAIChat } from '../libs/ai/index.js';
 import { resolveLidToJid } from '../libs/lid-resolver.js';
 import config from '../config.js';
 
@@ -19,9 +20,16 @@ export default async function botHandler(sock, m, msgData) {
             const { user, group, setting } = await processAuth(sock, msgData);
 
             // KINO TRIGGER: merespons pesan yang mengandung kata "kino" (tanpa perlu .autogpt on)
+            // memakai kino agent lama (libs/ai/processAIChat) dengan system prompt kino + bubble chat dinamis
             const mentionsKino = /\bkino\b/i.test(msgData.messageContent || '');
-            if (mentionsKino) {
-                await handleAutoAi(sock, m, msgData, user, group, setting, plugins);
+            // Reply ke pesan bot (isQuotedBot dihitung andal di messageAdapter: nomor + LID bot) juga memicu kino
+            const isQuotedBot = !!msgData.isQuotedBot;
+            if (mentionsKino || isQuotedBot) {
+                // Agent lama membaca prompt dari msgData.args — isi dengan seluruh isi pesan.
+                // Reply tanpa teks (cuma quote) tetap memicu kino dengan prompt default berkonteks quote.
+                msgData.commandName = 'ai';
+                msgData.args = (msgData.messageContent || (isQuotedBot ? 'tolong lanjutkan percakapan dari pesan yang aku reply ini' : '')).split(/ +/).filter(Boolean);
+                await processAIChat(sock, m, msgData, user, group);
                 return;
             }
 

@@ -69,6 +69,19 @@ export async function processAIChat(sock, m, msgData, user, group) {
 
     await msgData.simulateTyping();
 
+    // Keep-alive typing: 'composing' hanya tampil ~25s di WA, reasoning model bisa mikir lebih lama.
+    // Refresh indicator tiap 20s sampai stopTyping() dipanggil.
+    let typingTimer = null;
+    const startTypingKeepAlive = () => {
+        if (msgData.platform === 'whatsapp' && !typingTimer) {
+            typingTimer = setInterval(() => { msgData.simulateTyping(); }, 20000);
+        }
+    };
+    const stopTypingKeepAlive = () => { if (typingTimer) { clearInterval(typingTimer); typingTimer = null; } };
+    startTypingKeepAlive();
+    const _origStopTyping = msgData.stopTyping.bind(msgData);
+    msgData.stopTyping = async () => { stopTypingKeepAlive(); return _origStopTyping(); };
+
     try {
         const history = getHistory(msgData.remoteJid);
 
@@ -480,9 +493,12 @@ export async function processAIChat(sock, m, msgData, user, group) {
             .filter(Boolean);
 
         const MAX_BUBBLES = 5;
-        const bubbleList = (bubbles.length > 0 ? bubbles : [rawFinalText]).slice(0, MAX_BUBBLES);
+        let bubbleList = (bubbles.length > 0 ? bubbles : [rawFinalText]).slice(0, MAX_BUBBLES);
         const isKinoCalled = msgData.isQuotedBot || /\bkino\b/i.test(msgData.messageContent || '');
         const isDiscord = msgData.platform === 'discord';
+
+        // Reasoning disembunyikan dari user ( hanya dipakai internal di history/tool loop )
+        // if (reasoningContent && reasoningContent.trim()) { ... }
 
         // Ekstrak mention WhatsApp dari teks (format @62812345 → JID)
         const extractWAMentions = (text) => {

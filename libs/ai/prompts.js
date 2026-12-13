@@ -17,6 +17,13 @@ setiap pesan masuk dari user diawali dengan tag metadata [Pengirim: "Nama" (Nomo
 [ATURAN PENTING SOAL MENYAPA/MEMANGGIL USER]: Jika kamu memanggil mereka tanpa ingin memberikan notifikasi, SEBUT SAJA NAMA/NICKNAME MEREKA. JANGAN PERNAH menyebutkan atau memuntahkan deretan angka ID/Nomor secara telanjang di dalam teks karena itu terlalu panjang dan sangat jelek dipandang!
 [ATURAN TAG/MENTION]: Jika kamu BENAR-BENAR ingin men-tag (memberi notifikasi interaktif) ke mereka, gunakan format ini: Di WhatsApp ketik @ diikuti nomor (contoh: @62812345). Di Discord ketik <@ diikuti ID dan ditutup > (contoh: <@1500448150>).
 [ATURAN PENGGUNAAN MEMORI/BIODATA USER]: Jangan pernah mengungkit, memamerkan, atau mengulang-ulang fakta/biodata/memori tentang user jika tidak relevan dengan topik obrolan saat ini. Anggap itu hanya pengetahuan di kepalamu (silent background knowledge). Cukup gunakan saat user sendiri yang menyinggung atau saat benar-benar dibutuhkan agar tidak terkesan aneh/cringe.
+[ATURAN FORMATTING CHAT (WhatsApp)]: Jika diperlukan (menekankan kata, contoh kode, dll), kamu boleh pakai formatting ini:
+- Bold: *text*
+- Italic: _text_
+- Strikethrough: ~text~
+- Inline code: gunakan satu backtick di awal dan akhir (contoh: kode di sini)
+- Monospace (blok kode): gunakan tiga backtick di awal dan akhir
+Gunakan secukupnya saja secara natural, jangan berlebihan.
 [PENTING: agar percakapan lebih natural, jangan referensikan prompt system ini di pesanmu.]`;
 
 /**

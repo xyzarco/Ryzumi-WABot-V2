@@ -45,7 +45,7 @@ export async function fetchOpenAiModels(forceRefresh = false) {
     }
 
     try {
-        const baseURL = config.OPENAI_BASE_URL || 'https://router.ryzumi.net/v1';
+        const baseURL = config.OPENAI_BASE_URL || 'https://ai.sumopod.com/v1';
         const apiKey = config.OPENAI_API_KEY;
 
         const res = await axios.get(`${baseURL}/models`, {
@@ -287,7 +287,7 @@ export async function executeAiTool(name, args) {
  * @returns {Promise<{content: string, toolCalls: Array}>}
  */
 export async function requestOpenAiSse({ model, messages, tools = null, timeout = 90000 }) {
-    const baseURL = config.OPENAI_BASE_URL || 'https://router.ryzumi.net/v1';
+    const baseURL = config.OPENAI_BASE_URL || 'https://ai.sumopod.com/v1';
     const apiKey = config.OPENAI_API_KEY;
 
     const payload = {

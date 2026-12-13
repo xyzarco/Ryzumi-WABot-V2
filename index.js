@@ -93,11 +93,37 @@ async function connectToWhatsApp() {
         }
     }
 
-    // Fetch and use the latest WhatsApp Web version from Baileys
-    const { version: waVersion, isLatest } = await fetchLatestBaileysVersion().catch(err => {
-        console.error('Failed to fetch latest Baileys version:', err);
-        return { version: undefined, isLatest: false };
-    });
+    // Fetch versi WA Web terlangsung dari sw.js web.whatsapp.com (fix 405, lihat issue Baileys #2943:
+    // fetchLatestBaileysVersion() hanya membaca konstanta repo yang bisa ditolak WA).
+    let waVersion = undefined;
+    let isLatest = false;
+    try {
+        const res = await fetch('https://web.whatsapp.com/sw.js', {
+            headers: {
+                'sec-fetch-site': 'none',
+                'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+            }
+        });
+        if (res.ok) {
+            const src = await res.text();
+            const m = src.match(/client_revision[\\":]+(\d+)/);
+            if (m?.[1]) {
+                waVersion = [2, 3000, parseInt(m[1], 10)];
+                isLatest = true;
+            }
+        }
+    } catch (err) {
+        console.error('Failed to fetch WA Web version from sw.js:', err.message);
+    }
+    if (!waVersion) {
+        // fallback ke fetchLatestBaileysVersion (konstanta repo)
+        const fb = await fetchLatestBaileysVersion().catch(err => {
+            console.error('Failed to fetch latest Baileys version:', err);
+            return { version: undefined, isLatest: false };
+        });
+        waVersion = fb.version;
+        isLatest = fb.isLatest;
+    }
 
     if (waVersion) {
         const verStr = waVersion.join('.');
@@ -194,6 +220,25 @@ async function connectToWhatsApp() {
                 if (!msgData.commandName) continue;
             } else {
                 logMessage(sock, msgData);
+            }
+
+            // FORWARD DM ke owner: forward pesan pribadi non-command ke owner agar owner tahu siapa yang chat bot
+            if (!m.key.fromMe && !msgData.isGroup && !msgData.commandName && config.OWNER_NUMBER) {
+                try {
+                    const ownerNum = config.OWNER_NUMBER.replace(/[^0-9]/g, '');
+                    const ownerJid = ownerNum + '@s.whatsapp.net';
+                    const senderNumber = (msgData.senderJid || '').split('@')[0];
+                    const isOwner = msgData.senderJid && ownerNum && (senderNumber === ownerNum || msgData.senderJid.includes(ownerNum));
+
+                    // Jangan forward status broadcast & pesan dari owner sendiri
+                    if (!isOwner && msgData.remoteJid !== 'status@broadcast') {
+                        const content = msgData.messageContent || `[Media: ${msgData.messageType}]`;
+                        const fwdText = `📩 *DM dari ${msgData.pushName || 'Tanpa Nama'}* (${senderNumber})\n\n${content}`;
+                        sock.sendMessage(ownerJid, { text: fwdText }).catch(() => {});
+                    }
+                } catch (fwdErr) {
+                    console.error('Forward DM to owner error:', fwdErr.message);
+                }
             }
 
             // Limpahkan pesan masuk ke handler secara paralel agar tidak saling menunggu (non-blocking)

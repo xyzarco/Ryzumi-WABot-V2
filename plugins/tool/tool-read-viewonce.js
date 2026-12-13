@@ -5,22 +5,52 @@ export default {
     category: 'tool',
     isRegistered: true,
     description: 'Melihat pesan media yang dikirim satu kali (view-once).',
-    async execute(sock, m, msgData) {
+    async execute(sock, m, msgData, user) {
         if (!msgData.isQuoted) {
             return sock.sendMessage(msgData.remoteJid, { text: config.RYZUMI_MSG_QUOTED }, { quoted: m });
         }
 
-        const { quotedType, quotedMsg } = msgData;
-        if (!/image|video|audio/i.test(quotedType)) {
+        const { quotedType, quotedMsg, quotedSenderJid } = msgData;
+
+        // Cek jika quoted message berasal dari owner
+        const ownerJid = config.OWNER_NUMBER.includes('@') ? config.OWNER_NUMBER : `${config.OWNER_NUMBER}@s.whatsapp.net`;
+        const quotedSenderNum = quotedSenderJid?.split(':')[0].split('@')[0];
+        const ownerNum = ownerJid.split(':')[0].split('@')[0];
+
+        if (quotedSenderNum === ownerNum) {
             return sock.sendMessage(msgData.remoteJid, {
-                text: 'Aduuh, pesan yang kakak balas itu bukan gambar, video, atau audio lhooo~ (๑>ᴗ<๑)'
+                text: 'nggak mauuu'
             }, { quoted: m });
         }
 
-        const mediaContent = quotedMsg?.[quotedType];
-        if (!mediaContent?.url && !mediaContent?.directPath) {
+        // Cek apakah pengirim media membatasi pemanggil perintah (strictthem)
+        if (quotedSenderJid) {
+            try {
+                const [quotedUser] = await msgData.db.User.findOrCreate({
+                    where: { jid: quotedSenderJid },
+                    defaults: { is_registered: false }
+                });
+
+                let restrictedUsers = [];
+                try {
+                    restrictedUsers = JSON.parse(quotedUser.strictthem || '[]');
+                } catch (e) {
+                    restrictedUsers = [];
+                }
+
+                if (Array.isArray(restrictedUsers) && restrictedUsers.includes(msgData.senderJid)) {
+                    return sock.sendMessage(msgData.remoteJid, {
+                        text: 'Aduh gawat! Kakak dibatasi oleh pemilik media untuk membaca media sekali lihat ini.. (｡>﹏<｡)'
+                    }, { quoted: m });
+                }
+            } catch (err) {
+                console.error('Failed to check strictthem in read-viewonce:', err);
+            }
+        }
+
+        if (!/image|video/i.test(quotedType)) {
             return sock.sendMessage(msgData.remoteJid, {
-                text: 'Maafin aku kak, data media pesan sekali lihatnya sudah disembunyikan WhatsApp dan tidak ada di cache bot (kemungkinan dikirim sebelum bot aktif).. coba kirim ulang pesannya ya kak! (╥﹏╥)'
+                text: 'Aduuh, pesan yang kakak balas itu bukan gambar atau video lhooo~ (๑>ᴗ<๑)'
             }, { quoted: m });
         }
 
@@ -29,21 +59,13 @@ export default {
             const buffer = await msgData.downloadMedia();
             if (!buffer) throw new Error('Gagal mendownload media kak.. (╥﹏╥)');
 
-            const caption = mediaContent.caption || '';
-            let payload;
-            if (quotedType.includes('image')) {
-                payload = { image: buffer, caption };
-            } else if (quotedType.includes('video')) {
-                payload = { video: buffer, caption };
-            } else {
-                payload = {
-                    audio: buffer,
-                    mimetype: mediaContent.mimetype || 'audio/ogg; codecs=opus',
-                    ptt: !!mediaContent.ptt
-                };
-            }
+            const caption = quotedMsg[quotedType]?.caption || '';
+            const mediaObj = quotedType.includes('image') ? { image: buffer } : { video: buffer };
 
-            await sock.sendMessage(msgData.remoteJid, payload, { quoted: m });
+            await sock.sendMessage(msgData.remoteJid, {
+                ...mediaObj,
+                caption: caption
+            }, { quoted: m });
         } catch (error) {
             console.error('RVO Error:', error);
             await sock.sendMessage(msgData.remoteJid, { react: { text: '❌', key: m.key } });
