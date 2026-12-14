@@ -1,4 +1,4 @@
-import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } from 'baileys';
+import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, proto } from 'baileys';
 import chalk from 'chalk';
 import pino from 'pino';
 import config from './config.js';
@@ -10,8 +10,10 @@ import { logMessage } from './libs/console.js';
 import fs from 'fs';
 import { startCronJobs } from './libs/cronjob.js';
 import Group from './databases/orm/Group.js';
-import { setGroupMetadata } from './libs/groupCache.js';
+import { getGroupMetadata, setGroupMetadata } from './libs/groupCache.js';
 import { cacheMessage, getCachedMessage } from './libs/messageCache.js';
+import { attachAutoHdMedia } from './libs/baileys-utils.js';
+import { attachVoip } from './libs/voip.js';
 import Setting from './databases/orm/Setting.js';
 
 
@@ -93,54 +95,29 @@ async function connectToWhatsApp() {
         }
     }
 
-    // Fetch versi WA Web terlangsung dari sw.js web.whatsapp.com (fix 405, lihat issue Baileys #2943:
-    // fetchLatestBaileysVersion() hanya membaca konstanta repo yang bisa ditolak WA).
-    let waVersion = undefined;
-    let isLatest = false;
-    try {
-        const res = await fetch('https://web.whatsapp.com/sw.js', {
-            headers: {
-                'sec-fetch-site': 'none',
-                'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-            }
-        });
-        if (res.ok) {
-            const src = await res.text();
-            const m = src.match(/client_revision[\\":]+(\d+)/);
-            if (m?.[1]) {
-                waVersion = [2, 3000, parseInt(m[1], 10)];
-                isLatest = true;
-            }
-        }
-    } catch (err) {
-        console.error('Failed to fetch WA Web version from sw.js:', err.message);
-    }
-    if (!waVersion) {
-        // fallback ke fetchLatestBaileysVersion (konstanta repo)
-        const fb = await fetchLatestBaileysVersion().catch(err => {
-            console.error('Failed to fetch latest Baileys version:', err);
-            return { version: undefined, isLatest: false };
-        });
-        waVersion = fb.version;
-        isLatest = fb.isLatest;
+    // Fetch latest Baileys-tested WhatsApp Web revision (restored in v7.1.1 with daily protococktail)
+    const { version: waVersion, isLatest, error: versionError } = await fetchLatestBaileysVersion().catch(err => {
+        console.error('Failed to fetch latest Baileys version:', err);
+        return { version: undefined, isLatest: false, error: err };
+    });
+
+    if (versionError) {
+        console.warn(chalk.yellow(`Failed to fetch latest Baileys version, using fallback: ${versionError.message || versionError}`));
     }
 
     if (waVersion) {
         const verStr = waVersion.join('.');
-        console.log(chalk.cyan(`Using WhatsApp Web version: v${verStr} (${isLatest ? 'latest' : 'not latest'})`));
+        console.log(chalk.cyan(`Using WhatsApp Web version: v${verStr} (${isLatest ? 'latest' : 'fallback'})`));
     }
 
     // Konfigurasi Session
     const { state, saveCreds } = await useMultiFileAuthState('sessions');
 
-    // Koneksi Baileys
     const sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }),
         version: waVersion,
-        // browser: Browsers.android('13'),
-        browser: ["macOS", "Safari", "20.0.00"],
-        printQRInTerminal: false,
+        browser: Browsers.macOS('Safari'),
         markOnlineOnConnect: true,
         keepAliveIntervalMs: 30000,
         connectTimeoutMs: 60000,
@@ -148,8 +125,15 @@ async function connectToWhatsApp() {
         maxMsgRetryCount: 5,
         generateHighQualityLinkPreview: true,
         syncFullHistory: false,
+        cachedGroupMetadata: async (jid) => getGroupMetadata(jid),
         getMessage: async (key) => getCachedMessage(key?.id)?.message || undefined,
     });
+
+    // Otomatis kirim pasangan HD (dual-upload) untuk semua gambar & video reguler
+    attachAutoHdMedia(sock);
+
+    // Pasang Baileys VoIP CallManager (panggilan suara, video, grup & call link)
+    attachVoip(sock);
 
     sock.ev.on('creds.update', saveCreds);
 
@@ -197,6 +181,13 @@ async function connectToWhatsApp() {
 
         for (const m of messages) {
             if (!m.message) continue;
+
+            // Abaikan echo internal dari pasangan HD dual-upload agar tidak duplikat di log
+            const assocType = m.message?.messageContextInfo?.messageAssociation?.associationType;
+            if (
+                assocType === proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD ||
+                assocType === proto.MessageAssociation.AssociationType.HD_VIDEO_DUAL_UPLOAD
+            ) continue;
 
             // Simpan pesan ke cache agar media yang di-strip saat reply (seperti view-once) tetap bisa diproses
             cacheMessage(m);

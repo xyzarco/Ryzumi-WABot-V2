@@ -161,39 +161,12 @@ export const extractMessageData = (m, sock) => {
             const mediaType = targetType.replace('Message', '');
             const baileysType = mediaType === 'sticker' ? 'image' : mediaType;
             const mediaObj = targetMsg[targetType] || targetMsg;
-            const { downloadContentFromMessage, DEF_MEDIA_HOST } = await import('baileys');
+            const { downloadContentFromMessage, toBuffer } = await import('baileys');
 
-            // Hindari bug host placeholder seperti a.whatsapp.net pada Baileys 7.x saat directPath tersedia
-            let opts = {};
-            if (mediaObj?.directPath && mediaObj?.url) {
-                try {
-                    const host = new URL(mediaObj.url).host;
-                    if (host === 'a.whatsapp.net') {
-                        opts = { host: DEF_MEDIA_HOST || 'mmg.whatsapp.net' };
-                    }
-                } catch {
-                    opts = { host: DEF_MEDIA_HOST || 'mmg.whatsapp.net' };
-                }
-            }
-
-            let stream;
-            try {
-                stream = await downloadContentFromMessage(mediaObj, baileysType, opts);
-            } catch (err) {
-                if (mediaObj?.directPath && !opts.host && /ENOTFOUND|EAI_AGAIN/i.test(err?.message || '')) {
-                    stream = await downloadContentFromMessage(mediaObj, baileysType, {
-                        host: DEF_MEDIA_HOST || 'mmg.whatsapp.net'
-                    });
-                } else {
-                    throw err;
-                }
-            }
-
-            let buffer = Buffer.from([]);
-            for await (const chunk of stream) {
-                buffer = Buffer.concat([buffer, chunk]);
-            }
-            return buffer;
+            // Baileys v7.1.0+ secara resmi menangani placeholder host (a.whatsapp.net)
+            // di dalam downloadContentFromMessage — tidak perlu workaround manual lagi.
+            const stream = await downloadContentFromMessage(mediaObj, baileysType);
+            return await toBuffer(stream);
         },
 
         reply: async (text) => sock.sendMessage(remoteJid, { text }, { quoted: m }),
